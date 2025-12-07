@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "VilaFood Entregador",
+    "slug": "vilafood-entregador",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "vilafood",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": false,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.vilafood.entregador"
+    },
+    "android": {
+      "package": "com.vilafood.entregador",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow $(PRODUCT_NAME) to use your location."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
