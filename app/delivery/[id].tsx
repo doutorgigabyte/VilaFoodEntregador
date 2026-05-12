@@ -7,13 +7,32 @@ import { supabase } from '../../lib/supabase';
 import { useLocationTracker } from '../../hooks/useLocationTracker';
 import DeliveryMap from '../../components/DeliveryMap';
 
-// Helper to normalize coordinates
+// Helper to normalize coordinates. Returns null when the input doesn't carry
+// usable lat/lng so the caller can render a "no map available" state instead
+// of centering on (0, 0) (which is in the Atlantic, off the coast of Africa).
+const isValidLatLng = (lat: unknown, lng: unknown): lat is number => {
+  return (
+    typeof lat === 'number' &&
+    typeof lng === 'number' &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180 &&
+    !(lat === 0 && lng === 0)
+  );
+};
+
 const getCoords = (obj: any) => {
-  if (!obj) return { latitude: 0, longitude: 0, name: '' };
+  if (!obj) return null;
+  const latitude = obj.latitude ?? obj.lat;
+  const longitude = obj.longitude ?? obj.lng ?? obj.long;
+  if (!isValidLatLng(latitude, longitude)) return null;
   return {
-    latitude: obj.latitude || obj.lat || 0,
-    longitude: obj.longitude || obj.lng || obj.long || 0,
-    name: obj.name || ''
+    latitude,
+    longitude,
+    name: obj.name || '',
   };
 };
 
@@ -60,11 +79,11 @@ export default function DeliveryDetails() {
   };
 
   const updateStatus = async (newStatus: string) => {
+    setLoading(true);
     try {
-      setLoading(true);
       const { error } = await supabase
         .from('delivery_tracking')
-        .update({ 
+        .update({
           status: newStatus,
           updated_at: new Date(),
           ...(newStatus === 'picked_up' ? { picked_up_at: new Date() } : {}),
@@ -79,10 +98,11 @@ export default function DeliveryDetails() {
           { text: 'OK', onPress: () => router.back() }
         ]);
       } else {
-        fetchDeliveryDetails(); // Refresh
+        fetchDeliveryDetails(); // Refresh (also resets loading via finally)
       }
     } catch (error) {
       Alert.alert('Erro', 'Falha ao atualizar status.');
+    } finally {
       setLoading(false);
     }
   };
@@ -142,12 +162,22 @@ export default function DeliveryDetails() {
       </View>
 
       <ScrollView style={styles.content}>
-        {/* Map Preview - Now using platform specific component */}
-        <DeliveryMap 
-          establishment={establishment}
-          customer={customer}
-          onOpenGPS={() => openMaps(customer.latitude, customer.longitude, 'Entrega')}
-        />
+        {/* Map Preview - skipped when either endpoint has no usable coords,
+            so the driver doesn't see a map centered at (0, 0). */}
+        {establishment && customer ? (
+          <DeliveryMap
+            establishment={establishment}
+            customer={customer}
+            onOpenGPS={() => openMaps(customer.latitude, customer.longitude, 'Entrega')}
+          />
+        ) : (
+          <View style={styles.mapPlaceholder}>
+            <AlertTriangle size={20} color={Colors.textSecondary} />
+            <Text style={styles.mapPlaceholderText}>
+              Mapa indisponível: coordenadas ausentes neste pedido.
+            </Text>
+          </View>
+        )}
 
         {/* Status Bar */}
         <View style={styles.statusBar}>
@@ -405,5 +435,21 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginTop: 2,
     fontFamily: 'Inter_600SemiBold',
-  }
+  },
+  mapPlaceholder: {
+    backgroundColor: Colors.white,
+    margin: 20,
+    padding: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  mapPlaceholderText: {
+    fontSize: 14,
+    color: Colors.textSecondary,
+    fontFamily: 'Inter_400Regular',
+    textAlign: 'center',
+  },
 });
